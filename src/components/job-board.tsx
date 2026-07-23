@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Job } from "@/lib/data";
 import { JobCard } from "@/components/job-card";
 import { SearchBar } from "@/components/search-bar";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, Variants } from "framer-motion";
 
 export function JobBoard({ initialJobs }: { initialJobs: Job[] }) {
   const [search, setSearch] = useState("");
@@ -20,7 +20,7 @@ export function JobBoard({ initialJobs }: { initialJobs: Job[] }) {
     );
   });
 
-  const containerVariants = {
+  const containerVariants: Variants = {
     hidden: { opacity: 0 },
     show: {
       opacity: 1,
@@ -30,7 +30,7 @@ export function JobBoard({ initialJobs }: { initialJobs: Job[] }) {
     }
   };
 
-  const itemVariants = {
+  const itemVariants: Variants = {
     hidden: { opacity: 0, y: 20 },
     show: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 300, damping: 24 } },
     exit: { opacity: 0, scale: 0.9, transition: { duration: 0.2 } }
