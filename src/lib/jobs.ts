@@ -63,7 +63,7 @@ function generateId() {
 
 async function fetchRemotiveJobs(): Promise<Job[]> {
   try {
-    const res = await fetch("https://remotive.com/api/remote-jobs", { next: { revalidate: 3600 } });
+    const res = await fetch("https://remotive.com/api/remote-jobs", { cache: "no-store" });
     if (!res.ok) return [];
     const data = await res.json();
     
@@ -88,7 +88,7 @@ async function fetchRemoteOkJobs(): Promise<Job[]> {
   try {
     const res = await fetch("https://remoteok.com/api", { 
       headers: { "User-Agent": "Mozilla/5.0" },
-      next: { revalidate: 3600 } 
+      cache: "no-store" 
     });
     if (!res.ok) return [];
     const data = await res.json();
@@ -121,7 +121,7 @@ async function fetchRemoteOkJobs(): Promise<Job[]> {
 
 async function fetchJordanGovJobs(): Promise<Job[]> {
   try {
-    const res = await fetch("https://applyjobs.spac.gov.jo/Default2.aspx", { next: { revalidate: 3600 } });
+    const res = await fetch("https://applyjobs.spac.gov.jo/Default2.aspx", { cache: "no-store" });
     if (!res.ok) return [];
     const htmlString = await res.text();
     

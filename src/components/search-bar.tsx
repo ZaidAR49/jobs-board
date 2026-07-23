@@ -1,9 +1,11 @@
+"use client";
+
 import { RefreshCw, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { refreshJobs } from "@/actions/refresh-action";
 
-export function SearchBar() {
+export function SearchBar({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <div className="flex flex-col sm:flex-row w-full gap-4 mb-8">
       <div className="relative flex-1">
@@ -12,6 +14,8 @@ export function SearchBar() {
         </div>
         <Input
           type="text"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
           placeholder="Search by title, company, source, or keyword..."
           className="pl-12 h-12 bg-card/40 border-border/40 focus-visible:ring-ring rounded-xl text-base shadow-none"
         />
