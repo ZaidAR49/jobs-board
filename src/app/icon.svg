@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Layered briefcase and location pin logo">
+  <title>Layered career briefcase logo</title>
+  <rect width="512" height="512" rx="0" fill="#060913"/>
+  <!-- Rear white listing layer -->
+  <path d="M112 164 290 108c15-5 31 3 36 18l12 37-185 58-12 117c-2 16-17 27-33 24l-15-3c-15-3-25-17-22-32l18-133c2-14 11-25 23-30Z" fill="#F8FAFC"/>
+  <!-- Blue middle layer -->
+  <path d="m153 184 188-59c15-5 31 3 36 18l15 46-198 62-12 131c-1 16-16 28-32 24l-16-4c-15-4-25-18-22-34l18-153c2-14 11-26 23-31Z" fill="#3B82F6"/>
+  <!-- Front briefcase body -->
+  <path d="M220 182h160c14 0 25 11 25 25v17h13c14 0 25 11 25 25v142c0 14-11 25-25 25H194c-14 0-25-11-25-25V249c0-14 11-25 25-25h1v-17c0-14 11-25 25-25Zm18 42h124v-14c0-5-4-9-9-9h-106c-5 0-9 4-9 9v14Z" fill="#F8FAFC"/>
+  <!-- Briefcase seam -->
+  <path d="M169 292c45 10 84 21 124 21 44 0 83-12 125-24v24c-43 12-81 24-125 24-42 0-81-11-124-22Z" fill="#060913"/>
+  <!-- Location pin -->
+  <path d="M294 250c-33 0-59 26-59 59 0 42 59 91 59 91s59-49 59-91c0-33-26-59-59-59Z" fill="#060913"/>
+  <path d="M294 263c-25 0-45 20-45 45 0 27 29 57 45 72 16-15 45-45 45-72 0-25-20-45-45-45Z" fill="#3B82F6"/>
+  <circle cx="294" cy="308" r="17" fill="#060913"/>
+</svg>

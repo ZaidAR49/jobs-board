@@ -1,82 +1,52 @@
 import { Job } from "./data";
+import { classifyExperience, classifySector } from "./filters";
 
-const TECH_KEYWORDS = {
-  roles: [
-    // English Roles
-    "software engineer", "software developer", "web developer", "frontend developer",
-    "front-end developer", "backend developer", "back-end developer", "full stack developer",
-    "full-stack developer", "qa engineer", "quality assurance", "automation engineer",
-    "test engineer", "software tester",
-    // Arabic Roles
-    "مطور", "مبرمج", "مهندس برمجيات", "مهندس حاسوب", "مطور ويب", "مطور واجهات",
-    "فحص برمجيات", "توكيد جودة", "ضبط الجودة", "أخصائي جودة", "مهندس أتمتة", "فاحص جودة", "مبرمج مساعد"
-  ],
-  languages: [
-    "javascript", "typescript", "sql", "جافاسكربت", "تايب سكربت", "جافا سكربت"
-  ],
-  frontend: [
-    "react", "reactjs", "react.js", "next.js", "nextjs", "html5", "css3",
-    "tailwind", "tailwindcss", "رياكت"
-  ],
-  backend: [
-    "node.js", "nodejs", "express.js", "expressjs", "postgresql", "postgres",
-    "supabase", "rest api", "نود"
-  ],
-  testing_qa: [
-    "cypress", "appium", "selenium", "postman", "jmeter", "swagger",
-    "api testing", "manual testing", "automation testing", "اختبار برمجيات", "فحص الجودة"
-  ],
-  cloud_tools: [
-    "aws", "git", "github", "figma", "cloudinary", "vercel", "apify"
-  ],
-  general: [
-    "software", "software development", "web development", "automation", "n8n",
-    "أتمتة", "برمجة", "تقنية المعلومات"
-  ]
-};
-
-function escapeRegex(str: string) {
-  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+interface RawJob {
+  id: string;
+  title: string;
+  company: string;
+  applyUrl: string;
+  source: string;
+  tags: string[];
+  description?: string;
 }
 
-const ALL_KEYWORDS = Object.values(TECH_KEYWORDS).flat();
-
-const KEYWORD_REGEX = new RegExp(
-  '(?<![\\p{L}\\p{N}])(' + ALL_KEYWORDS.map(escapeRegex).join('|') + ')(?![\\p{L}\\p{N}])',
-  'giu'
-);
-
-function isTechJob(job: Partial<Job>): boolean {
-  const tagsText = Array.isArray(job.tags) ? job.tags.join(' ') : '';
-  const searchText = `${job.title || ''} ${job.company || ''} ${tagsText}`.toLowerCase();
-  const matches = searchText.match(KEYWORD_REGEX) || [];
-  const uniqueMatches = [...new Set(matches.map(m => m.toLowerCase()))];
-  return uniqueMatches.length > 0;
+interface JobSourceAdapter {
+  name: string;
+  fetch: () => Promise<RawJob[]>;
 }
 
-// Ensure unique IDs
 let idCounter = 0;
 function generateId() {
   idCounter += 1;
   return `job_${idCounter}_${Date.now()}`;
 }
 
-async function fetchRemotiveJobs(): Promise<Job[]> {
+interface RemotiveJob {
+  id?: string | number;
+  title?: string;
+  company_name?: string;
+  url?: string;
+  tags?: string[];
+  description?: string;
+}
+
+async function fetchRemotiveJobs(): Promise<RawJob[]> {
   try {
     const res = await fetch("https://remotive.com/api/remote-jobs", { cache: "no-store" });
     if (!res.ok) return [];
     const data = await res.json();
-    
+
     if (!data || !Array.isArray(data.jobs)) return [];
-    
-    return data.jobs.map((job: any) => ({
-      id: job.id ? String(job.id) : generateId(),
+
+    return (data.jobs as RemotiveJob[]).map((job) => ({
+      id: job.id ? `remotive_${job.id}` : generateId(),
       title: job.title || "Untitled",
       company: job.company_name || "Unknown",
       applyUrl: job.url || "",
       source: "Remotive",
       tags: Array.isArray(job.tags) ? job.tags : [],
-      category: "Tech"
+      description: typeof job.description === "string" ? job.description : ""
     }));
   } catch (error) {
     console.error("Error fetching Remotive jobs:", error);
@@ -84,31 +54,31 @@ async function fetchRemotiveJobs(): Promise<Job[]> {
   }
 }
 
-async function fetchRemoteOkJobs(): Promise<Job[]> {
+async function fetchRemoteOkJobs(): Promise<RawJob[]> {
   try {
-    const res = await fetch("https://remoteok.com/api", { 
+    const res = await fetch("https://remoteok.com/api", {
       headers: { "User-Agent": "Mozilla/5.0" },
-      cache: "no-store" 
+      cache: "no-store"
     });
     if (!res.ok) return [];
     const data = await res.json();
-    
+
     if (!Array.isArray(data)) return [];
-    
-    const output: Job[] = [];
+
+    const output: RawJob[] = [];
     for (const job of data) {
-      if (job.legal) continue; // Skip legal notice
-      
+      if (job.legal) continue;
+
       if (job.position && job.company) {
-        const url = job.url ? `https://remoteok.com${job.url}` : (job.apply_url || "");
+        const url = job.url ? `https://remoteok.com${job.url}` : job.apply_url || "";
         output.push({
-          id: job.id ? String(job.id) : generateId(),
+          id: job.id ? `remoteok_${job.id}` : generateId(),
           title: job.position,
           company: job.company,
           applyUrl: url,
           source: "RemoteOK",
           tags: Array.isArray(job.tags) ? job.tags : [],
-          category: "Tech"
+          description: typeof job.description === "string" ? job.description : ""
         });
       }
     }
@@ -119,32 +89,32 @@ async function fetchRemoteOkJobs(): Promise<Job[]> {
   }
 }
 
-async function fetchJordanGovJobs(): Promise<Job[]> {
+async function fetchJordanGovJobs(): Promise<RawJob[]> {
   try {
     const res = await fetch("https://applyjobs.spac.gov.jo/Default2.aspx", { cache: "no-store" });
     if (!res.ok) return [];
     const htmlString = await res.text();
-    
-    const jobsMap = new Map<string, Job>();
+
+    const jobsMap = new Map<string, RawJob>();
     const regex = /<a\s+href="(JobDet\.aspx\?JobID=(\d+))">([^<]+)<\/a>/g;
     let match;
 
     while ((match = regex.exec(htmlString)) !== null) {
       const path = match[1].trim();
       const jobId = match[2];
-      let fullText = match[3].trim();
+      const fullText = match[3].trim();
 
-      if (fullText === 'تفاصيل') continue;
+      if (fullText === "تفاصيل") continue;
 
-      const parts = fullText.split('/');
+      const parts = fullText.split("/");
       let company = "Government of Jordan";
       let title = fullText;
-      
+
       if (parts.length > 1) {
         company = parts.pop()?.trim() || "Government of Jordan";
-        title = parts.join(' / ').trim();
+        title = parts.join(" / ").trim();
 
-        if (title.startsWith('-')) {
+        if (title.startsWith("-")) {
           title = title.substring(1).trim();
         }
       }
@@ -152,12 +122,11 @@ async function fetchJordanGovJobs(): Promise<Job[]> {
       if (!jobsMap.has(jobId)) {
         jobsMap.set(jobId, {
           id: `jordan_gov_${jobId}`,
-          title: title,
-          company: company,
+          title,
+          company,
           applyUrl: `https://applyjobs.spac.gov.jo/${path}`,
           source: "SPAC Jordan",
-          tags: [],
-          category: "Tech"
+          tags: []
         });
       }
     }
@@ -169,19 +138,41 @@ async function fetchJordanGovJobs(): Promise<Job[]> {
   }
 }
 
+// Registry of built-in job sources (easy to extend with RSS or other adapters later)
+const JOB_SOURCES: JobSourceAdapter[] = [
+  { name: "Remotive", fetch: fetchRemotiveJobs },
+  { name: "RemoteOK", fetch: fetchRemoteOkJobs },
+  { name: "SPAC Jordan", fetch: fetchJordanGovJobs }
+];
+
+function normalizeJob(raw: RawJob): Job | null {
+  const sectorMatch = classifySector(raw.title, raw.tags, raw.description);
+  if (!sectorMatch) return null;
+
+  return {
+    id: raw.id,
+    title: raw.title,
+    company: raw.company,
+    applyUrl: raw.applyUrl,
+    source: raw.source,
+    tags: raw.tags,
+    sector: sectorMatch.sector,
+    category: sectorMatch.category,
+    experience: classifyExperience(raw.title, raw.tags, raw.description)
+  };
+}
+
 export async function getAggregatedJobs(): Promise<Job[]> {
-  const [remotive, remoteOk, jordanGov] = await Promise.allSettled([
-    fetchRemotiveJobs(),
-    fetchRemoteOkJobs(),
-    fetchJordanGovJobs()
-  ]);
+  const results = await Promise.allSettled(JOB_SOURCES.map((s) => s.fetch()));
 
-  let allJobs: Job[] = [];
+  const jobs: Job[] = [];
+  for (const result of results) {
+    if (result.status !== "fulfilled") continue;
+    for (const raw of result.value) {
+      const normalized = normalizeJob(raw);
+      if (normalized) jobs.push(normalized);
+    }
+  }
 
-  if (remotive.status === "fulfilled") allJobs = allJobs.concat(remotive.value);
-  if (remoteOk.status === "fulfilled") allJobs = allJobs.concat(remoteOk.value);
-  if (jordanGov.status === "fulfilled") allJobs = allJobs.concat(jordanGov.value);
-
-  // Filter tech jobs
-  return allJobs.filter(isTechJob);
+  return jobs;
 }

@@ -6,10 +6,10 @@ export default async function Home() {
   const jobs = await getAggregatedJobs();
 
   return (
-    <div className="min-h-screen flex flex-col relative">
-      <Header />
+    <div className="min-h-screen flex flex-col relative overflow-x-hidden">
+      <Header jobCount={jobs.length} />
       
-      <main className="flex-1 container max-w-7xl mx-auto px-4 py-8 md:py-12">
+      <main className="flex-1 container max-w-7xl mx-auto px-3 sm:px-4 py-5 sm:py-8 md:py-12">
         <JobBoard initialJobs={jobs} />
       </main>
     </div>
