@@ -1,5 +1,6 @@
 import { Job } from "./data";
 import { classifyExperience, classifySector } from "./filters";
+import spacSnapshot from "@/data/spac-jordan.json";
 
 interface RawJob {
   id: string;
@@ -89,52 +90,116 @@ async function fetchRemoteOkJobs(): Promise<RawJob[]> {
   }
 }
 
-async function fetchJordanGovJobs(): Promise<RawJob[]> {
-  try {
-    const res = await fetch("https://applyjobs.spac.gov.jo/Default2.aspx", { cache: "no-store" });
-    if (!res.ok) return [];
-    const htmlString = await res.text();
+const SPAC_URL = "https://applyjobs.spac.gov.jo/Default2.aspx";
+const SPAC_TIMEOUT_MS = 8000;
+const BROWSER_HEADERS = {
+  "User-Agent":
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+  Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+  "Accept-Language": "ar,en-US;q=0.9,en;q=0.8"
+};
 
-    const jobsMap = new Map<string, RawJob>();
-    const regex = /<a\s+href="(JobDet\.aspx\?JobID=(\d+))">([^<]+)<\/a>/g;
-    let match;
+function parseJordanGovHtml(htmlString: string): RawJob[] {
+  const jobsMap = new Map<string, RawJob>();
+  const regex = /<a\s+href="(JobDet\.aspx\?JobID=(\d+))">([^<]+)<\/a>/g;
+  let match;
 
-    while ((match = regex.exec(htmlString)) !== null) {
-      const path = match[1].trim();
-      const jobId = match[2];
-      const fullText = match[3].trim();
+  while ((match = regex.exec(htmlString)) !== null) {
+    const path = match[1].trim();
+    const jobId = match[2];
+    const fullText = match[3].trim();
 
-      if (fullText === "تفاصيل") continue;
+    if (fullText === "تفاصيل") continue;
 
-      const parts = fullText.split("/");
-      let company = "Government of Jordan";
-      let title = fullText;
+    const parts = fullText.split("/");
+    let company = "Government of Jordan";
+    let title = fullText;
 
-      if (parts.length > 1) {
-        company = parts.pop()?.trim() || "Government of Jordan";
-        title = parts.join(" / ").trim();
+    if (parts.length > 1) {
+      company = parts.pop()?.trim() || "Government of Jordan";
+      title = parts.join(" / ").trim();
 
-        if (title.startsWith("-")) {
-          title = title.substring(1).trim();
-        }
-      }
-
-      if (!jobsMap.has(jobId)) {
-        jobsMap.set(jobId, {
-          id: `jordan_gov_${jobId}`,
-          title,
-          company,
-          applyUrl: `https://applyjobs.spac.gov.jo/${path}`,
-          source: "SPAC Jordan",
-          tags: []
-        });
+      if (title.startsWith("-")) {
+        title = title.substring(1).trim();
       }
     }
 
-    return Array.from(jobsMap.values());
+    if (!jobsMap.has(jobId)) {
+      jobsMap.set(jobId, {
+        id: `jordan_gov_${jobId}`,
+        title,
+        company,
+        applyUrl: `https://applyjobs.spac.gov.jo/${path}`,
+        source: "SPAC Jordan",
+        tags: []
+      });
+    }
+  }
+
+  return Array.from(jobsMap.values());
+}
+
+function getSpacFallbackJobs(): RawJob[] {
+  const jobs = (spacSnapshot?.jobs ?? []) as RawJob[];
+  if (jobs.length > 0) {
+    console.warn(
+      `Using bundled SPAC Jordan snapshot (${jobs.length} jobs from ${spacSnapshot.updatedAt})`
+    );
+  }
+  return jobs;
+}
+
+async function fetchJordanGovJobs(): Promise<RawJob[]> {
+  const feedUrl = process.env.SPAC_JOBS_FEED_URL?.trim();
+
+  if (feedUrl) {
+    try {
+      const res = await fetch(feedUrl, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(SPAC_TIMEOUT_MS)
+      });
+      if (!res.ok) {
+        console.error(
+          `SPAC feed URL failed: ${res.status} ${res.statusText} (${feedUrl})`
+        );
+        return getSpacFallbackJobs();
+      }
+      const data = await res.json();
+      const rawJobs: unknown = Array.isArray(data) ? data : data?.jobs;
+      if (Array.isArray(rawJobs) && rawJobs.length > 0) {
+        return rawJobs as RawJob[];
+      }
+      console.warn(`SPAC feed URL returned no jobs (${feedUrl})`);
+      return getSpacFallbackJobs();
+    } catch (error) {
+      console.error(`Error fetching SPAC feed URL (${feedUrl}):`, error);
+      return getSpacFallbackJobs();
+    }
+  }
+
+  try {
+    const res = await fetch(SPAC_URL, {
+      headers: BROWSER_HEADERS,
+      cache: "no-store",
+      signal: AbortSignal.timeout(SPAC_TIMEOUT_MS)
+    });
+    if (!res.ok) {
+      console.error(`Error fetching Jordan Gov jobs: HTTP ${res.status} ${res.statusText}`);
+      return getSpacFallbackJobs();
+    }
+
+    const htmlString = await res.text();
+    const jobs = parseJordanGovHtml(htmlString);
+    if (jobs.length === 0) {
+      console.error(
+        `Jordan Gov HTML returned 0 parsed jobs (length=${htmlString.length})`
+      );
+      return getSpacFallbackJobs();
+    }
+    return jobs;
   } catch (error) {
     console.error("Error fetching Jordan Gov jobs:", error);
-    return [];
+    return getSpacFallbackJobs();
   }
 }
 
