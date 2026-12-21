@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import { Job } from "./data";
 import { classifyExperience, classifySector } from "./filters";
 import spacSnapshot from "@/data/spac-jordan.json";
@@ -50,6 +51,7 @@ async function fetchRemotiveJobs(): Promise<RawJob[]> {
       description: typeof job.description === "string" ? job.description : ""
     }));
   } catch (error) {
+    unstable_rethrow(error);
     console.error("Error fetching Remotive jobs:", error);
     return [];
   }
@@ -85,6 +87,7 @@ async function fetchRemoteOkJobs(): Promise<RawJob[]> {
     }
     return output;
   } catch (error) {
+    unstable_rethrow(error);
     console.error("Error fetching RemoteOK jobs:", error);
     return [];
   }
@@ -172,6 +175,7 @@ async function fetchJordanGovJobs(): Promise<RawJob[]> {
       console.warn(`SPAC feed URL returned no jobs (${feedUrl})`);
       return getSpacFallbackJobs();
     } catch (error) {
+      unstable_rethrow(error);
       console.error(`Error fetching SPAC feed URL (${feedUrl}):`, error);
       return getSpacFallbackJobs();
     }
@@ -198,6 +202,7 @@ async function fetchJordanGovJobs(): Promise<RawJob[]> {
     }
     return jobs;
   } catch (error) {
+    unstable_rethrow(error);
     console.error("Error fetching Jordan Gov jobs:", error);
     return getSpacFallbackJobs();
   }

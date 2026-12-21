@@ -2,6 +2,8 @@ import { Header } from "@/components/header";
 import { JobBoard } from "@/components/job-board";
 import { getAggregatedJobs } from "@/lib/jobs";
 
+export const dynamic = "force-dynamic";
+
 export default async function Home() {
   const jobs = await getAggregatedJobs();
 
